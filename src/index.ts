@@ -87,7 +87,7 @@ export class LayoutAuraError extends Error {
   }
 }
 
-const SDK_VERSION = '1.0.1';
+const SDK_VERSION = '1.0.2';
 
 export class LayoutAura {
   private readonly clientId: string;
@@ -147,7 +147,7 @@ export class LayoutAura {
       return this.request('POST', `/sms/${encodeURIComponent(provider)}/send`, payload);
     },
     logs: (limit = 50) => this.request('GET', '/sms', undefined, { limit }),
-    get: (id: number | string) => this.request('GET', '/sms/get', undefined, { id }),
+    get: (taskUuid: string) => this.request('GET', '/sms/get', undefined, { task_uuid: taskUuid }),
     devices: () => this.request('GET', '/sms/android_sms/devices'),
   };
 
@@ -157,7 +157,7 @@ export class LayoutAura {
       return this.request('POST', `/email/${encodeURIComponent(provider)}/send`, payload);
     },
     logs: (limit = 50) => this.request('GET', '/email', undefined, { limit }),
-    get: (id: number | string) => this.request('GET', '/email/get', undefined, { id }),
+    get: (taskUuid: string) => this.request('GET', '/email/get', undefined, { task_uuid: taskUuid }),
   };
 
   readonly push = {
@@ -186,8 +186,8 @@ export class LayoutAura {
     save: (params: SaveSubscriberParams) =>
       this.request('POST', '/subscribers/save', params as unknown as Record<string, unknown>),
     send: (payload: Record<string, unknown>) => this.request('POST', '/subscribers/send', payload),
-    delete: (subscriberId: string) =>
-      this.request('POST', '/subscribers/delete', { subscriber_id: subscriberId }),
+    delete: (subscriberUuid: string) =>
+      this.request('POST', '/subscribers/delete', { subscriber_uuid: subscriberUuid }),
   };
 
   readonly topics = {
