@@ -1,6 +1,6 @@
 {
   "name": "@layoutaura/sdk",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Official zero-dependency Node.js & TypeScript SDK for LayoutAura Notification Engine (SMS, Multi-SMTP Email, Push, Templates & Subscribers). Works with Express, NestJS, Next.js, Fastify, and Edge runtimes.",
   "keywords": [
     "layoutaura",
@@ -18,7 +18,7 @@
   "homepage": "https://layoutaura.com",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/layoutaura/layoutaura-sdk.git"
+    "url": "git+https://github.com/layoutaura/layoutaura-nodejs-sdk.git"
   },
   "author": {
     "name": "LayoutAura",

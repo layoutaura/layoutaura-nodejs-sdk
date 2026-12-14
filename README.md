@@ -59,4 +59,4 @@ await layoutaura.push.send({
 
 - Full API Docs: https://layoutaura.com/docs
 - Supported Apps & Integrations: https://layoutaura.com/integrations
-- GitHub: https://github.com/layoutaura/layoutaura-sdk
+- GitHub: https://github.com/layoutaura/layoutaura-nodejs-sdk

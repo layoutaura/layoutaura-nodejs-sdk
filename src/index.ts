@@ -87,7 +87,7 @@ export class LayoutAuraError extends Error {
   }
 }
 
-const SDK_VERSION = '1.0.0';
+const SDK_VERSION = '1.0.1';
 
 export class LayoutAura {
   private readonly clientId: string;
