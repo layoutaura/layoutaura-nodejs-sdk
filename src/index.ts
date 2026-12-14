@@ -1,0 +1,216 @@
+import crypto from 'node:crypto';
+
+export type SmsProvider = 'msg91' | 'fast2sms' | 'android_sms' | 'twilio' | (string & {});
+export type EmailProvider = 'resend' | 'brevo' | 'hostinger' | 'gmail' | 'smtp' | (string & {});
+export type PushProvider = 'web_push' | 'fcm' | 'apns' | (string & {});
+
+export interface LayoutAuraConfig {
+  clientId: string;
+  clientSecret: string;
+  baseUrl?: string;
+}
+
+export interface SendSmsParams {
+  provider?: SmsProvider;
+  to: string;
+  message?: string;
+  template_id?: string;
+  variables?: Record<string, unknown>;
+  sim_slot?: 1 | 2;
+  device_id?: string;
+  dlt_template_id?: string;
+  sender_id?: string;
+  from_number?: string;
+  failover?: boolean;
+  priority_order?: SmsProvider[];
+  redact_log?: boolean;
+}
+
+export interface SendEmailParams {
+  provider?: EmailProvider;
+  to: string | string[];
+  subject?: string;
+  html?: string;
+  text?: string;
+  from?: string;
+  from_email?: string;
+  reply_to?: string;
+  template_id?: string;
+  variables?: Record<string, unknown>;
+  failover?: boolean;
+  priority_order?: EmailProvider[];
+  redact_log?: boolean;
+}
+
+export interface SendPushParams {
+  provider?: PushProvider;
+  user_id?: string;
+  platform?: 'web' | 'android' | 'ios';
+  token?: string;
+  subscription?: Record<string, unknown>;
+  title: string;
+  body: string;
+  url?: string;
+  icon?: string;
+  data?: Record<string, unknown>;
+  failover?: boolean;
+  priority_order?: PushProvider[];
+}
+
+export interface RegisterPushTokenParams {
+  user_id: string;
+  platform: 'web' | 'android' | 'ios';
+  token?: string;
+  subscription?: Record<string, unknown>;
+  device_name?: string;
+}
+
+export interface SaveSubscriberParams {
+  external_id?: string;
+  email?: string;
+  phone?: string;
+  timezone?: string;
+  custom_data?: Record<string, unknown>;
+}
+
+export class LayoutAuraError extends Error {
+  status: number;
+  code?: string;
+  details?: unknown;
+
+  constructor(message: string, status: number, code?: string, details?: unknown) {
+    super(message);
+    this.name = 'LayoutAuraError';
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+const SDK_VERSION = '1.0.0';
+
+export class LayoutAura {
+  private readonly clientId: string;
+  private readonly clientSecret: string;
+  private readonly baseUrl: string;
+
+  constructor(config: LayoutAuraConfig) {
+    if (!config?.clientId || !config?.clientSecret) {
+      throw new Error('LayoutAura: clientId and clientSecret are required.');
+    }
+    this.clientId = config.clientId;
+    this.clientSecret = config.clientSecret;
+    this.baseUrl = (config.baseUrl || 'https://layoutaura.com/api').replace(/\/+$/, '');
+  }
+
+  async request<T = Record<string, unknown>>(
+    method: 'GET' | 'POST',
+    path: string,
+    body?: Record<string, unknown>,
+    query?: Record<string, string | number | boolean | undefined>,
+  ): Promise<T> {
+    const cleanPath = path.replace(/^\/+/, '');
+    const url = new URL(`${this.baseUrl}/${cleanPath}`);
+    if (query) {
+      for (const [k, v] of Object.entries(query)) {
+        if (v !== undefined && v !== '') url.searchParams.set(k, String(v));
+      }
+    }
+
+    const res = await fetch(url.toString(), {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Client-Id': this.clientId,
+        'X-Client-Secret': this.clientSecret,
+        'X-LayoutAura-Client': `@layoutaura/sdk/${SDK_VERSION}`,
+      },
+      ...(method === 'POST' ? { body: JSON.stringify(body ?? {}) } : {}),
+    });
+
+    const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!res.ok || data.ok === false) {
+      throw new LayoutAuraError(
+        String(data.error || `LayoutAura API failed with HTTP ${res.status}`),
+        res.status,
+        typeof data.code === 'string' ? data.code : undefined,
+        data,
+      );
+    }
+
+    return data as T;
+  }
+
+  readonly sms = {
+    send: (params: SendSmsParams) => {
+      const { provider = 'msg91', ...payload } = params;
+      return this.request('POST', `/sms/${encodeURIComponent(provider)}/send`, payload);
+    },
+    logs: (limit = 50) => this.request('GET', '/sms', undefined, { limit }),
+    get: (id: number | string) => this.request('GET', '/sms/get', undefined, { id }),
+    devices: () => this.request('GET', '/sms/android_sms/devices'),
+  };
+
+  readonly email = {
+    send: (params: SendEmailParams) => {
+      const { provider = 'resend', ...payload } = params;
+      return this.request('POST', `/email/${encodeURIComponent(provider)}/send`, payload);
+    },
+    logs: (limit = 50) => this.request('GET', '/email', undefined, { limit }),
+    get: (id: number | string) => this.request('GET', '/email/get', undefined, { id }),
+  };
+
+  readonly push = {
+    send: (params: SendPushParams) => {
+      const { provider, ...payload } = params;
+      const route = provider ? `/push/${encodeURIComponent(provider)}/send` : '/push/send';
+      return this.request('POST', route, payload);
+    },
+    registerToken: (params: RegisterPushTokenParams) =>
+      this.request('POST', '/subscribers/push-token', params as unknown as Record<string, unknown>),
+    logs: (limit = 50) => this.request('GET', '/push', undefined, { limit }),
+  };
+
+  readonly templates = {
+    list: (channel?: 'email' | 'sms' | 'universal') =>
+      this.request('GET', '/templates', undefined, { channel }),
+    get: (templateId: string) =>
+      this.request('GET', '/templates/get', undefined, { template_id: templateId }),
+    save: (payload: Record<string, unknown>) => this.request('POST', '/templates/save', payload),
+    delete: (templateId: string) =>
+      this.request('POST', '/templates/delete', { template_id: templateId }),
+  };
+
+  readonly subscribers = {
+    list: (limit = 50) => this.request('GET', '/subscribers', undefined, { limit }),
+    save: (params: SaveSubscriberParams) =>
+      this.request('POST', '/subscribers/save', params as unknown as Record<string, unknown>),
+    send: (payload: Record<string, unknown>) => this.request('POST', '/subscribers/send', payload),
+    delete: (subscriberId: string) =>
+      this.request('POST', '/subscribers/delete', { subscriber_id: subscriberId }),
+  };
+
+  readonly topics = {
+    list: () => this.request('GET', '/topics'),
+    save: (payload: Record<string, unknown>) => this.request('POST', '/topics/save', payload),
+    send: (payload: Record<string, unknown>) => this.request('POST', '/topics/send', payload),
+  };
+
+  readonly webhooks = {
+    get: () => this.request('GET', '/webhooks'),
+    save: (payload: Record<string, unknown>) => this.request('POST', '/webhooks/save', payload),
+    verifySignature: (rawBody: string | Buffer, signatureHeader: string, secret: string): boolean => {
+      if (!signatureHeader || !secret) return false;
+      const expected = crypto
+        .createHmac('sha256', secret)
+        .update(rawBody)
+        .digest('hex');
+      const provided = signatureHeader.replace(/^sha256=/i, '').trim();
+      const a = Buffer.from(expected, 'utf8');
+      const b = Buffer.from(provided, 'utf8');
+      return a.length === b.length && crypto.timingSafeEqual(a, b);
+    },
+  };
+}
+
+export default LayoutAura;

@@ -1,0 +1,54 @@
+{
+  "name": "@layoutaura/sdk",
+  "version": "1.0.0",
+  "description": "Official zero-dependency Node.js & TypeScript SDK for LayoutAura Notification Engine (SMS, Multi-SMTP Email, Push, Templates & Subscribers). Works with Express, NestJS, Next.js, Fastify, and Edge runtimes.",
+  "keywords": [
+    "layoutaura",
+    "sms",
+    "email",
+    "push-notifications",
+    "notifications",
+    "msg91",
+    "resend",
+    "nestjs",
+    "nextjs",
+    "express"
+  ],
+  "license": "MIT",
+  "homepage": "https://layoutaura.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/layoutaura/layoutaura-sdk.git"
+  },
+  "author": {
+    "name": "LayoutAura",
+    "email": "business@layoutaura.com"
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "build": "tsup src/index.ts --format cjs,esm --dts --clean",
+    "prepublishOnly": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsup": "^8.3.0",
+    "typescript": "^5.6.3"
+  }
+}
