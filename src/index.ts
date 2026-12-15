@@ -22,7 +22,10 @@ export interface SendSmsParams {
   sender_id?: string;
   from_number?: string;
   failover?: boolean;
-  priority_order?: SmsProvider[];
+  priority_order?: SmsProvider[] | 'auto';
+  device_priority_order?: Array<string | number> | 'auto';
+  sim_priority_order?: Array<1 | 2> | 'auto';
+  android_failover?: boolean | 'auto';
   redact_log?: boolean;
 }
 
@@ -38,7 +41,8 @@ export interface SendEmailParams {
   template_id?: string;
   variables?: Record<string, unknown>;
   failover?: boolean;
-  priority_order?: EmailProvider[];
+  priority_order?: EmailProvider[] | 'auto';
+  account_priority_order?: string[] | 'auto';
   redact_log?: boolean;
 }
 
@@ -111,7 +115,7 @@ export class LayoutAuraError extends Error {
   }
 }
 
-const SDK_VERSION = '1.0.3';
+const SDK_VERSION = '1.0.4';
 
 export class LayoutAura {
   private readonly clientId: string;
