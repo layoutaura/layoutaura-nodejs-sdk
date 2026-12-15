@@ -73,6 +73,30 @@ export interface SaveSubscriberParams {
   custom_data?: Record<string, unknown>;
 }
 
+export interface EmailFallbackTarget {
+  provider: EmailProvider;
+  account_uuid?: string;
+  label?: string;
+}
+
+export interface FallbackConfig {
+  sms?: {
+    auto_fallback?: boolean;
+    provider_order?: SmsProvider[];
+    android_device_order?: number[];
+    android_sim_order?: Array<1 | 2>;
+  };
+  email?: {
+    auto_fallback?: boolean;
+    auto_list?: EmailFallbackTarget[];
+    provider_account_fallback?: {
+      hostinger?: boolean;
+      gmail?: boolean;
+      smtp?: boolean;
+    };
+  };
+}
+
 export class LayoutAuraError extends Error {
   status: number;
   code?: string;
@@ -87,7 +111,7 @@ export class LayoutAuraError extends Error {
   }
 }
 
-const SDK_VERSION = '1.0.2';
+const SDK_VERSION = '1.0.3';
 
 export class LayoutAura {
   private readonly clientId: string;
@@ -210,6 +234,12 @@ export class LayoutAura {
       const b = Buffer.from(provided, 'utf8');
       return a.length === b.length && crypto.timingSafeEqual(a, b);
     },
+  };
+
+  readonly fallback = {
+    get: () => this.request('GET', '/fallback'),
+    save: (config: FallbackConfig) =>
+      this.request('POST', '/fallback/save', config as unknown as Record<string, unknown>),
   };
 }
 
