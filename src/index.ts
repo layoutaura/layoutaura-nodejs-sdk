@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 
 export type SmsProvider = 'msg91' | 'fast2sms' | 'android_sms' | 'twilio' | (string & {});
-export type EmailProvider = 'resend' | 'brevo' | 'hostinger' | 'gmail' | 'smtp' | (string & {});
+export type EmailProvider = 'sandbox' | 'resend' | 'brevo' | 'msg91' | 'hostinger' | 'gmail' | 'smtp' | (string & {});
 export type PushProvider = 'web_push' | 'fcm' | 'apns' | (string & {});
 
 export interface LayoutAuraConfig {
@@ -19,6 +19,7 @@ export interface SendSmsParams {
   sim_slot?: 1 | 2;
   device_id?: string;
   dlt_template_id?: string;
+  msg91_template_id?: string;
   sender_id?: string;
   from_number?: string;
   failover?: boolean;
@@ -39,6 +40,7 @@ export interface SendEmailParams {
   from_email?: string;
   reply_to?: string;
   template_id?: string;
+  msg91_template_id?: string;
   variables?: Record<string, unknown>;
   failover?: boolean;
   priority_order?: EmailProvider[] | 'auto';
@@ -115,7 +117,7 @@ export class LayoutAuraError extends Error {
   }
 }
 
-const SDK_VERSION = '1.0.4';
+const SDK_VERSION = '1.1.0';
 
 export class LayoutAura {
   private readonly clientId: string;
@@ -169,11 +171,30 @@ export class LayoutAura {
     return data as T;
   }
 
+  readonly channels = {
+    list: () => this.request('GET', '/channels'),
+  };
+
+  readonly providers = {
+    list: (channel?: 'sms' | 'email' | 'push' | 'in_app') =>
+      this.request('GET', '/providers', undefined, { channel }),
+    save: (payload: Record<string, unknown>) => this.request('POST', '/providers/save', payload),
+    toggle: (payload: Record<string, unknown>) => this.request('POST', '/providers/toggle', payload),
+  };
+
   readonly sms = {
     send: (params: SendSmsParams) => {
       const { provider = 'msg91', ...payload } = params;
       return this.request('POST', `/sms/${encodeURIComponent(provider)}/send`, payload);
     },
+    sendOtp: (payload: { mobile: string; template_id?: string; otp_length?: number; otp_expiry?: number }) =>
+      this.request('POST', '/sms/msg91/otp/send', payload as unknown as Record<string, unknown>),
+    verifyOtp: (payload: { mobile: string; otp: string }) =>
+      this.request('POST', '/sms/msg91/otp/verify', payload as unknown as Record<string, unknown>),
+    resend: (taskUuid: string, provider?: SmsProvider) =>
+      this.request('POST', provider ? `/sms/${encodeURIComponent(provider)}/resend` : '/sms/resend', { task_uuid: taskUuid }),
+    delete: (taskUuid: string) => this.request('POST', '/sms/delete', { task_uuid: taskUuid }),
+    clear: () => this.request('POST', '/sms/clear'),
     logs: (limit = 50) => this.request('GET', '/sms', undefined, { limit }),
     get: (taskUuid: string) => this.request('GET', '/sms/get', undefined, { task_uuid: taskUuid }),
     devices: () => this.request('GET', '/sms/android_sms/devices'),
@@ -184,11 +205,23 @@ export class LayoutAura {
       const { provider = 'resend', ...payload } = params;
       return this.request('POST', `/email/${encodeURIComponent(provider)}/send`, payload);
     },
+    resend: (taskUuid: string, provider?: EmailProvider) =>
+      this.request('POST', provider ? `/email/${encodeURIComponent(provider)}/resend` : '/email/resend', { task_uuid: taskUuid }),
+    delete: (taskUuid: string) => this.request('POST', '/email/delete', { task_uuid: taskUuid }),
+    clear: () => this.request('POST', '/email/clear'),
     logs: (limit = 50) => this.request('GET', '/email', undefined, { limit }),
     get: (taskUuid: string) => this.request('GET', '/email/get', undefined, { task_uuid: taskUuid }),
+    msg91Templates: {
+      list: () => this.request('GET', '/email/msg91/templates'),
+      push: (templateUuid: string) =>
+        this.request('POST', '/email/msg91/templates/push', { template_uuid: templateUuid }),
+      import: (payload: { msg91_template_id: string; name?: string; subject?: string; body?: string }) =>
+        this.request('POST', '/email/msg91/templates/import', payload as unknown as Record<string, unknown>),
+    },
   };
 
   readonly push = {
+    status: () => this.request('GET', '/push/status'),
     send: (params: SendPushParams) => {
       const { provider, ...payload } = params;
       const route = provider ? `/push/${encodeURIComponent(provider)}/send` : '/push/send';
@@ -196,6 +229,12 @@ export class LayoutAura {
     },
     registerToken: (params: RegisterPushTokenParams) =>
       this.request('POST', '/subscribers/push-token', params as unknown as Record<string, unknown>),
+    listTokens: (userId?: string) =>
+      this.request('GET', '/subscribers/push-tokens', undefined, { user_id: userId }),
+    deleteToken: (tokenUuid: string) =>
+      this.request('POST', '/subscribers/push-token/delete', { token_uuid: tokenUuid }),
+    delete: (taskUuid: string) => this.request('POST', '/push/delete', { task_uuid: taskUuid }),
+    clear: () => this.request('POST', '/push/clear'),
     logs: (limit = 50) => this.request('GET', '/push', undefined, { limit }),
   };
 
