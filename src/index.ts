@@ -63,6 +63,17 @@ export interface SendPushParams {
   priority_order?: PushProvider[];
 }
 
+export type InboxPlatform = 'web' | 'android' | 'ios' | 'desktop' | 'macos';
+export type InboxTarget = 'user' | 'users' | 'registered' | 'anonymous' | 'all';
+
+export interface SendInboxSignalParams {
+  notification_id: string;
+  target?: InboxTarget;
+  user_id?: string;
+  user_ids?: string[];
+  platforms?: InboxPlatform[];
+}
+
 export interface RegisterPushTokenParams {
   user_id: string;
   platform: 'web' | 'android' | 'ios';
@@ -117,7 +128,7 @@ export class LayoutAuraError extends Error {
   }
 }
 
-const SDK_VERSION = '1.1.0';
+const SDK_VERSION = '1.2.0';
 
 export class LayoutAura {
   private readonly clientId: string;
@@ -218,6 +229,19 @@ export class LayoutAura {
       import: (payload: { msg91_template_id: string; name?: string; subject?: string; body?: string }) =>
         this.request('POST', '/email/msg91/templates/import', payload as unknown as Record<string, unknown>),
     },
+  };
+
+  readonly inbox = {
+    signal: (params: SendInboxSignalParams) =>
+      this.request('POST', '/inbox/signal', params as unknown as Record<string, unknown>),
+    poll: (params: { user_id?: string; platform?: InboxPlatform; mode?: 'registered' | 'anonymous'; last_signal_id?: number }) =>
+      this.request('GET', '/inbox/poll', undefined, {
+        client_id: this.clientId,
+        user_id: params.user_id,
+        platform: params.platform,
+        mode: params.mode,
+        last_signal_id: params.last_signal_id,
+      }),
   };
 
   readonly push = {
