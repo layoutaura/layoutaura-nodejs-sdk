@@ -66,12 +66,36 @@ export interface SendPushParams {
 export type InboxPlatform = 'web' | 'android' | 'ios' | 'desktop' | 'macos';
 export type InboxTarget = 'user' | 'users' | 'registered' | 'anonymous' | 'all';
 
+export type InboxCardType = 'alert' | 'like' | 'comment' | 'follow' | 'order' | 'story' | 'media' | 'html';
+export type InboxStateAction = 'read' | 'unread' | 'archive' | 'delete' | 'snooze';
+
 export interface SendInboxSignalParams {
   notification_id: string;
   target?: InboxTarget;
   user_id?: string;
   user_ids?: string[];
   platforms?: InboxPlatform[];
+  /** Stored for 7 days in LayoutAura DB when title or body is provided */
+  title?: string;
+  body?: string;
+  type?: InboxCardType;
+  category?: string;
+  actor?: { name: string; avatar?: string };
+  badge?: string;
+  thumbnail?: string;
+  url?: string;
+  actions?: Array<{ label: string; url?: string }>;
+  pinned?: boolean;
+}
+
+export interface SaveInboxConfigParams {
+  theme?: 'light' | 'dark';
+  accent?: string;
+  bg_color?: string;
+  text_color?: string;
+  show_branding?: boolean;
+  allow_html?: boolean;
+  bell_icon?: string;
 }
 
 export interface RegisterPushTokenParams {
@@ -232,12 +256,65 @@ export class LayoutAura {
   };
 
   readonly inbox = {
+    /** Send notification (stored 7 days in LayoutAura DB when title/body provided) + live SSE ping */
     signal: (params: SendInboxSignalParams) =>
       this.request('POST', '/inbox/signal', params as unknown as Record<string, unknown>),
-    poll: (params: { user_id?: string; platform?: InboxPlatform; mode?: 'registered' | 'anonymous'; last_signal_id?: number }) =>
+    /** Fetch managed 7-day feed for a user/platform with optional pagination & tab filter */
+    feed: (params: {
+      user_id?: string;
+      user_hash?: string;
+      platform?: InboxPlatform;
+      mode?: 'registered' | 'anonymous';
+      tab?: string;
+      category?: string;
+      cursor?: string;
+      limit?: number;
+    } = {}) =>
+      this.request('GET', '/inbox/feed', undefined, {
+        client_id: this.clientId,
+        user_id: params.user_id,
+        user_hash: params.user_hash,
+        platform: params.platform,
+        mode: params.mode,
+        tab: params.tab,
+        category: params.category,
+        cursor: params.cursor,
+        limit: params.limit,
+      }),
+    /** Persist read, unread, archive, delete, or snooze state for a user */
+    state: (params: {
+      action: InboxStateAction;
+      id: string;
+      user_id?: string;
+      user_hash?: string;
+      hours?: number;
+      until?: string;
+    }) =>
+      this.request('POST', '/inbox/state', {
+        client_id: this.clientId,
+        user_id: params.user_id ?? '',
+        ...(params.user_hash ? { user_hash: params.user_hash } : {}),
+        action: params.action,
+        id: params.id,
+        ...(params.hours !== undefined ? { hours: params.hours } : {}),
+        ...(params.until !== undefined ? { until: params.until } : {}),
+      }),
+    /** Read saved appearance config (theme, colors, branding, allow_html, bell_icon) */
+    getConfig: () =>
+      this.request('GET', '/inbox/config', undefined, { client_id: this.clientId }),
+    /** Save appearance config synced to all connected <la-inbox> widgets */
+    saveConfig: (config: SaveInboxConfigParams) =>
+      this.request('POST', '/inbox/config', config as unknown as Record<string, unknown>),
+    /** Clear ephemeral signals, managed notifications, and user state for this App */
+    clear: () => this.request('POST', '/inbox/clear'),
+    /** Generate HMAC-SHA256 user_hash for verified SSE / feed / state requests */
+    signUserId: (userId: string): string =>
+      crypto.createHmac('sha256', this.clientSecret).update(userId).digest('hex'),
+    poll: (params: { user_id?: string; user_hash?: string; platform?: InboxPlatform; mode?: 'registered' | 'anonymous'; last_signal_id?: number }) =>
       this.request('GET', '/inbox/poll', undefined, {
         client_id: this.clientId,
         user_id: params.user_id,
+        user_hash: params.user_hash,
         platform: params.platform,
         mode: params.mode,
         last_signal_id: params.last_signal_id,
